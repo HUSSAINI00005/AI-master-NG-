@@ -1,0 +1,120 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>AI Master NG</title>
+<style>
+:root{--bg:#f6faf7;--card:#fff;--text:#12231a;--muted:#5b6b62;--green:#0a7d3b;--green2:#e3f4ea;--line:#dbe7df}
+@media(prefers-color-scheme:dark){:root{--bg:#0d1511;--card:#15211a;--text:#e8f2ec;--muted:#9bb0a3;--green:#3ec977;--green2:#1b3326;--line:#25382d}}
+*{box-sizing:border-box}
+body{margin:0;font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;background:var(--bg);color:var(--text);line-height:1.5}
+header,section,footer{max-width:820px;margin:0 auto;padding:18px 16px}
+nav{display:flex;justify-content:space-between;align-items:center}
+.logo{font-weight:800;font-size:1.2rem}.logo span{color:var(--green)}
+.hero{text-align:center;padding:40px 16px 24px;max-width:700px;margin:0 auto}
+.hero h1{font-size:2.1rem;line-height:1.15;margin:0 0 12px}
+.hero p{color:var(--muted);margin:0 auto 18px}
+.btn{display:inline-block;background:var(--green);color:#fff;border:0;padding:12px 22px;border-radius:10px;font-weight:700;font-size:1rem;cursor:pointer;text-decoration:none}
+.btn.alt{background:var(--green2);color:var(--green)}
+h2{font-size:1.35rem;margin:6px 0 12px}
+.grid{display:grid;gap:12px;grid-template-columns:repeat(auto-fit,minmax(240px,1fr))}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px}
+.card h3{margin:0 0 6px;font-size:1.05rem}.card p{margin:0;color:var(--muted);font-size:.93rem}
+.price{font-size:2rem;font-weight:800;color:var(--green)}
+.steps{margin:0;padding-left:20px}.steps li{margin:8px 0}
+.bank{background:var(--green2);border-radius:10px;padding:12px;margin:12px 0;font-weight:600}
+input{width:100%;padding:12px;border:1px solid var(--line);border-radius:10px;font-size:1rem;background:var(--card);color:var(--text);text-transform:uppercase;margin:8px 0}
+.err{color:#c0392b;font-size:.9rem;min-height:1.2em}
+.lesson{cursor:pointer}.lesson .tag{display:inline-block;background:var(--green2);color:var(--green);font-size:.75rem;font-weight:700;padding:2px 8px;border-radius:99px;margin-bottom:6px}
+.lock{opacity:.85}
+.body{display:none;margin-top:10px;color:var(--text);font-size:.95rem;white-space:pre-line}
+.open .body{display:block}
+footer{text-align:center;color:var(--muted);font-size:.85rem;padding-bottom:calc(24px + env(safe-area-inset-bottom,0px))}
+.hidden{display:none}
+</style>
+</head>
+<body>
+<header><nav><div class="logo">AI Master <span>NG</span></div><button class="btn alt hidden" id="logout">Log out</button></nav></header>
+
+<main id="gate">
+<div class="hero">
+<h1>Learn AI skills. <span style="color:var(--green)">Made for Nigeria.</span></h1>
+<p>Step-by-step AI lessons you can follow on your phone. One payment unlocks every lesson.</p>
+<div class="price">₦500</div>
+</div>
+<section>
+<div class="card">
+<h3>How to get access</h3>
+<ol class="steps">
+<li>Pay <b>₦500</b> by bank transfer to:
+<div class="bank" id="bank"></div></li>
+<li>Send your payment proof and name on WhatsApp.</li>
+<li>Get your access code, then enter it below.</li>
+</ol>
+<a class="btn alt" id="wa" target="_blank" rel="noopener">Send proof on WhatsApp</a>
+<hr style="border:0;border-top:1px solid var(--line);margin:16px 0">
+<label for="code"><b>Already paid? Enter your access code</b></label>
+<input id="code" placeholder="AIM-XXXXXX" autocomplete="off" autocapitalize="characters">
+<div class="err" id="err"></div>
+<button class="btn" id="go">Unlock lessons</button>
+</div>
+</section>
+<section>
+<h2>What you will learn</h2>
+<div class="grid" id="preview"></div>
+</section>
+</main>
+
+<main id="course" class="hidden">
+<section>
+<h2>Your lessons</h2>
+<div class="grid" id="lessons" style="grid-template-columns:1fr"></div>
+</section>
+</main>
+
+<footer>&copy; 2026 AI Master NG</footer>
+
+<script>
+// ===== EDIT THESE 4 LINES =====
+const BANK="Bank name: OPay";
+const ACCOUNT_NAME="Account name: Hussaini Abdussalam";
+const ACCOUNT_NO="Account number: 9055666730";
+const WHATSAPP="2349055666730"; // your number, country code first, no +
+// ==============================
+const HASHES=["11ad8027f1385c7d234005b24626987b555b904ef4d2b0ee96eb634259ae7dc5","2f34443d82f88e08de2dd78c6c4cb88612e8774e25e3fc833349ff195c98331b","9254f7987d26c0401fe3146789f786d96bbd1c725b5e1e10212ef178415f223e","ba67670862c9fe0084dda5b7f8dbd525622ca2014ebbbabfdc1414a2e11b5c99","f94ad29234a5a185da25da509316481d429679f020718c17032246b04e8a5ffa","2e12fdf834fe3e7de88a01a72ff65c3ceb6e5e39c298093496de444630ea0379","f9e5b8ca4a095171c78c75cb317c045f9a87170111272d827a6f1864461dd7ca","cd53565145aa00db26b09a163a622b531efa588db3b8e77e772b656b65f85e17","f422aecbe5aa7b758cde43a516612ae3f8d3231837af21a1e719ededb4928c91","509a493d6f6ec59292ca517a3a2dd60d095a78f24b695e512e2a720476cf1414","8f5f27efba281f55e2c9cf40cf86809dcb2d411f1ac588f4644d95e42c8cd077","2acb1cf27daf7bb43e3a1f6bf39ce8f9e2cdf3cbb6c02fc9d5589d7f2661fd0a","27db9983f68365220f6730d48cf4ba824d8c0ec6a28ba4ee1ba653c2014a6780","446409262e1214f48abf8a63cc3d7bcdbe82b8c2a21c7d605500d75719c51d88","e575f97881ef86c79b4701c1dccccbe52dd113c102afc21c6eeddae3a8015376","36321cadddf43858d0f64a527ebe7efc15f72d25b4901833c6bf25c11784876e","d6bc291692ff69c5878b5f41e8091ded7a18655ac846825b6868e9db5ed218fe","8ff884260b48dfef84fe3db773ee0a8d68c530a8d57c5fad6e1d547555d51030","5917c55be73ae6427d7156f1d28633348d0dd9201d05582fd96e79ca169ed71b","07eb00a92805613755ad3a81c2834db2382d0a29baa821d387f4a20efc3b9037","e9f544684d3c33e81514078c8039f0d92938e1ba7f6b0ff44d2ba904e5d4af90","b80d1f71a276dae43ff3b90836c3ee1bfa3366a81f2e96ef2ada942b7bbee486","3c3ca8b1715f4e3545587715368143fca1ac3d26de76147851dc316770b32d2f","1317a52d23a98fef47cb574855a759222ca8ae9219c8613f606999478a49e7fc","eb047b39cf68982352e59c460f942cda8b90763885bf1587bc7b43a79c5c085d","5ccaa5e4e45f6a93913a95f858544bc896b5803550522440fea8c925869ecbaf","bb60d99f1a33cc9aa4494dd784d23fb7869ea2cbd22fc8d309c37193b156f339","21eaadab4464273a3105842a61b11bc0d864b6ad17f6444fd616a869186f8d3f","2eec1bcac405fe76892dd2b4c7748c57f174ed561337f01b8d33808e7909a594","bd886a95e861059368df1cf4443684a15145f238bd9e6690595daa1adb17ffba"];
+const LESSONS=[
+["Lesson 1: What AI is and how to use it","AI tools read your instructions (prompts) and write, explain or create for you.\n\nGood prompts have 3 parts:\n1. Role: who the AI should act as\n2. Task: exactly what you want\n3. Format: how you want the answer\n\nExample: \"Act as a Nigerian small-business coach. Give me 5 ways to get customers for my tailoring shop. Use a short numbered list.\""],
+["Lesson 2: Writing better prompts","Be specific. Add your location, budget, level and goal.\n\nWeak: \"Help me study.\"\nStrong: \"Make a 2-week study plan for JAMB Biology. I have 1 hour per day and I am weak in genetics.\"\n\nIf the answer is not right, reply with what to fix. Treat it like a conversation."],
+["Lesson 3: AI for studying","Use AI as a tutor:\n- Ask it to explain a topic simply, then ask for 5 practice questions\n- Paste your notes and ask for a summary\n- Ask it to quiz you and correct your answers\n\nAlways check important facts in your textbook."],
+["Lesson 4: AI for business","Use AI to:\n- Write product descriptions and ads\n- Plan a month of social media posts\n- Draft polite replies to customers\n- Make price lists and simple business plans\n\nAlways read and edit before you post."],
+["Lesson 5: AI for your career","Ask AI to improve your CV, write a cover letter for a specific job, and practise interview questions.\n\nTip: paste the job advert and ask it to match your CV to the requirements. Never include false information."],
+["Lesson 6: Earning with AI","Skills people pay for: content writing, social media management, design help, transcription, translation, and teaching others.\n\nStart with one skill, make 3 sample works, then offer them to local businesses or on freelance sites. Quality and honesty build repeat clients."]
+];
+const $=id=>document.getElementById(id);
+$("bank").innerHTML=[BANK,ACCOUNT_NAME,ACCOUNT_NO].join("<br>");
+$("wa").href="https://wa.me/"+WHATSAPP+"?text="+encodeURIComponent("Hello, I paid ₦500 for AI Master NG. My name is: ");
+$("preview").innerHTML=LESSONS.map(l=>'<div class="card lock"><h3>'+l[0]+'</h3><p>Unlocked after payment</p></div>').join("");
+async function sha(s){const b=await crypto.subtle.digest("SHA-256",new TextEncoder().encode(s));return [...new Uint8Array(b)].map(x=>x.toString(16).padStart(2,"0")).join("")}
+function render(){
+ $("gate").classList.add("hidden");$("course").classList.remove("hidden");$("logout").classList.remove("hidden");
+ $("lessons").innerHTML="";
+ LESSONS.forEach((l,i)=>{
+  const d=document.createElement("div");d.className="card lesson"+(i===0?" open":"");
+  const h=document.createElement("h3");h.textContent=l[0];
+  const b=document.createElement("div");b.className="body";b.textContent=l[1];
+  d.onclick=()=>d.classList.toggle("open");d.append(h,b);$("lessons").append(d);
+ });
+}
+async function unlock(){
+ const c=$("code").value.trim().toUpperCase();
+ if(!c){$("err").textContent="Enter your code.";return}
+ if(HASHES.includes(await sha(c))){try{localStorage.setItem("aimng",c)}catch(e){}render()}
+ else $("err").textContent="Invalid code. Check it or contact us on WhatsApp.";
+}
+$("go").onclick=unlock;$("code").onkeydown=e=>{if(e.key==="Enter")unlock()};
+$("logout").onclick=()=>{try{localStorage.removeItem("aimng")}catch(e){}location.reload()};
+(async()=>{try{const c=localStorage.getItem("aimng");if(c&&HASHES.includes(await sha(c)))render()}catch(e){}})();
+</script>
+</body>
+</html>
