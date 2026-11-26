@@ -1,0 +1,82 @@
+[
+ {
+  "t": "AI Basics",
+  "l": [
+   [
+    "What is AI?",
+    "AI is software that reads your instructions and writes, explains or creates for you.\n\nStep 1: Understand that AI predicts helpful answers from patterns, it does not 'know' everything.\nStep 2: Know common types: chat assistants, image makers, voice and transcription tools.\nStep 3: Remember you stay in charge. You decide what to use.",
+    "Name 3 daily tasks (school, work or business) where AI could save you time."
+   ],
+   [
+    "Your first chat",
+    "Step 1: Open an AI assistant such as Claude.\nStep 2: Type a clear request, for example: \"Explain what inflation is in simple words.\"\nStep 3: Read the answer, then ask a follow-up: \"Give me a Nigerian example.\"\nStep 4: Keep going until you understand.",
+    "Ask an AI to explain one topic you find hard, then ask it for an example."
+   ],
+   [
+    "Using AI safely",
+    "Step 1: Never share passwords, bank details or ID numbers.\nStep 2: Check important facts (health, law, money) with a trusted source.\nStep 3: Do not submit AI work as your own without reading and editing it.\nStep 4: Be honest about using AI where rules require it.",
+    "Write 3 personal rules for using AI responsibly."
+   ]
+  ]
+ },
+ {
+  "t": "Prompt Skills",
+  "l": [
+   [
+    "Role, Task, Format",
+    "A strong prompt has 3 parts.\n\nRole: who the AI should act as.\nTask: exactly what you need.\nFormat: how the answer should look.\n\nExample: \"Act as a Nigerian small-business coach. Give me 5 ways to get customers for my tailoring shop. Use a numbered list.\"",
+    "Write a Role-Task-Format prompt for a problem you have this week."
+   ],
+   [
+    "Add context",
+    "Add details so the answer fits you: your location, budget, level and goal.\n\nWeak: \"Help me study.\"\nStrong: \"Make a 2-week JAMB Biology plan. I study 1 hour a day and I am weak in genetics.\"",
+    "Rewrite a weak prompt of yours by adding location, budget, level and goal."
+   ],
+   [
+    "Improve the answer",
+    "The first answer is a draft. Improve it by replying:\n- \"Make it shorter.\"\n- \"Use simpler words.\"\n- \"Add an example from Nigeria.\"\n- \"Give me 3 different options.\"",
+    "Take any AI answer and improve it with 3 follow-up messages."
+   ]
+  ]
+ },
+ {
+  "t": "AI for School and Work",
+  "l": [
+   [
+    "Study with AI",
+    "Step 1: Ask for a simple explanation of the topic.\nStep 2: Ask for 5 practice questions.\nStep 3: Answer them, then ask the AI to mark and correct you.\nStep 4: Ask for a short summary to revise.\n\nAlways confirm key facts in your textbook.",
+    "Pick a topic and complete steps 1 to 4 in one chat."
+   ],
+   [
+    "CV and cover letters",
+    "Step 1: Paste your experience and the job advert.\nStep 2: Ask: \"Rewrite my CV for this role, one page.\"\nStep 3: Ask for a matching cover letter.\nStep 4: Check every line is true, then edit in your own voice.",
+    "Create a one-page CV draft for a job you want."
+   ],
+   [
+    "Content for business",
+    "Use AI to:\n- Write product descriptions and ads\n- Plan a month of social media posts\n- Draft polite replies to customers\n- Make price lists\n\nAlways read and edit before you post.",
+    "Make a 7-day post plan for a real or imaginary business."
+   ]
+  ]
+ },
+ {
+  "t": "Earn with AI",
+  "l": [
+   [
+    "Skills people pay for",
+    "In demand: content writing, social media management, simple design, transcription, translation, and teaching others.\n\nStep 1: Pick ONE skill.\nStep 2: Learn the basics with AI as your tutor.\nStep 3: Practise daily for 2 weeks.",
+    "Choose your skill and write why it suits you."
+   ],
+   [
+    "Samples and first clients",
+    "Step 1: Make 3 sample works.\nStep 2: Put them in one WhatsApp status or portfolio page.\nStep 3: Offer free or cheap work to 3 local businesses to get reviews.\nStep 4: Ask each happy client for a short testimonial.",
+    "Create 1 sample and send it to one person for feedback."
+   ],
+   [
+    "Price and deliver",
+    "Step 1: Start with fair, simple prices in naira.\nStep 2: Agree the work, price and deadline in writing.\nStep 3: Deliver on time and check quality.\nStep 4: Raise prices as you get more reviews.",
+    "Write a price list with 3 packages for your service."
+   ]
+  ]
+ }
+]
