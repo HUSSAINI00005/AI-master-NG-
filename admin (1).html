@@ -1,0 +1,115 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex">
+<title>AI Master NG Admin</title>
+<link rel="stylesheet" href="/style.css">
+</head>
+<body>
+<div class="wrap">
+<div class="top"><div class="logo">AI Master <span>NG</span> Admin</div><div id="who" class="acts"></div></div>
+<div id="app"></div>
+</div>
+<script>
+const $=s=>document.querySelector(s);
+const el=(t,a,...k)=>{const e=document.createElement(t);for(const[x,v]of Object.entries(a||{})){if(x==='class')e.className=v;else if(x==='value')e.value=v;else if(x==='checked')e.checked=!!v;else if(x.startsWith('on'))e[x]=v;else e.setAttribute(x,v)}k.flat().forEach(c=>e.append(c&&c.nodeType?c:document.createTextNode(c==null?'':c)));return e};
+async function api(m,u,b,raw){const o={method:m,headers:{'X-CSRF':'1'},credentials:'same-origin'};if(raw){o.headers['Content-Type']=raw.type||'application/octet-stream';o.body=raw}else if(b!==undefined){o.headers['Content-Type']='application/json';o.body=JSON.stringify(b)}const r=await fetch(u,o);let d={};try{d=await r.json()}catch(e){}if(!r.ok)throw Object.assign(new Error(d.error||'Something went wrong'),{status:r.status});return d}
+const app=$('#app');let tab='lessons',mods=[];
+
+async function boot(){
+ const d=await api('GET','/api/me');$('#who').replaceChildren();
+ if(!d.user)return login();
+ $('#who').append(el('button',{class:'btn alt sm',id:'out',onclick:async()=>{await api('POST','/api/logout',{});boot()}},'Log out'));
+ if(d.user.role!=='admin')return app.replaceChildren(el('div',{class:'card'},el('h3',{},'Not allowed'),el('p',{class:'muted'},'This account is not an administrator.'),el('a',{class:'btn',href:'/'},'Go to my lessons')));
+ shell();
+}
+function login(){
+ const un=el('input',{id:'username',placeholder:'Admin username',autocomplete:'username'}),pw=el('input',{id:'password',type:'password',placeholder:'Password',autocomplete:'current-password'}),msg=el('div',{class:'msg bad'});
+ app.replaceChildren(el('div',{class:'card'},el('h3',{},'Administrator login'),un,pw,msg,el('button',{class:'btn',id:'submit',onclick:async()=>{try{await api('POST','/api/login',{username:un.value,password:pw.value});boot()}catch(e){msg.textContent=e.message}}},'Log in')));
+}
+function shell(){
+ const tabs=el('div',{class:'tabs'},[['lessons','Lessons'],['students','Students'],['account','Account']].map(([k,t])=>el('button',{class:'chip'+(tab===k?' on':''),'data-tab':k,onclick:()=>{tab=k;shell()}},t)));
+ const body=el('div',{id:'tabbody'});app.replaceChildren(tabs,body);
+ ({lessons:lessonsTab,students:studentsTab,account:accountTab})[tab](body);
+}
+
+/* ---------- lessons ---------- */
+async function lessonsTab(body){
+ const c=await api('GET','/api/courses');mods=c.modules;
+ const mt=el('input',{id:'mtitle',placeholder:'New module title'}),mc=el('input',{id:'mcat',placeholder:'Category e.g. AI Skills',list:'cats'}),mm=el('div',{class:'msg'});
+ const dl=el('datalist',{id:'cats'},[...new Set(mods.map(m=>m.category))].map(x=>el('option',{value:x})));
+ const editor=el('div',{id:'editor'});
+ body.append(el('div',{class:'card'},el('h3',{},'Add a module'),mt,mc,dl,mm,
+  el('button',{class:'btn',id:'addmod',onclick:async()=>{try{await api('POST','/api/admin/modules',{title:mt.value,category:mc.value});shell()}catch(e){mm.className='msg bad';mm.textContent=e.message}}},'Add module')),editor);
+ api('GET','/api/admin/storage').then(d=>body.prepend(el('p',{class:'muted',id:'storage'},'Files stored: '+(d.used/1048576).toFixed(1)+' MB of about 500 MB free database space. Max '+Math.round(d.max/1048576)+' MB per file.'))).catch(()=>{});
+ mods.forEach(m=>body.append(el('div',{class:'card','data-module':m.title},
+  el('h3',{},m.title,el('span',{class:'tag'},m.category)),
+  el('div',{class:'acts'},
+   el('button',{class:'btn alt sm',onclick:()=>lessonForm(editor,{module_id:m.id})},'+ Lesson'),
+   el('button',{class:'btn alt sm',onclick:async()=>{const t=prompt('Module title',m.title);if(t===null)return;const k=prompt('Category',m.category);if(k===null)return;try{await api('PUT','/api/admin/modules/'+m.id,{title:t,category:k});shell()}catch(e){alert(e.message)}}},'Rename'),
+   el('button',{class:'btn red sm',onclick:async()=>{if(confirm('Delete module "'+m.title+'" and ALL its lessons?')){await api('DELETE','/api/admin/modules/'+m.id);shell()}}},'Delete module')),
+  m.lessons.length?'':el('p',{class:'muted'},'No lessons yet.'),
+  m.lessons.map(l=>el('div',{class:'row','data-lesson':l.title,style:'cursor:default;flex-wrap:wrap'},
+   el('span',{class:'t'},l.title,el('span',{class:'tag'},l.lang==='ha'?'HA':'EN'),l.published?'':el('span',{class:'tag warn'},'Draft'),l.free?el('span',{class:'tag'},'Free'):''),
+   el('button',{class:'btn alt sm','data-edit':l.title,onclick:async()=>{const d=await api('GET','/api/lessons/'+l.id);lessonForm(editor,d.lesson)}},'Edit'),
+   el('button',{class:'btn red sm','data-del':l.title,onclick:async()=>{if(confirm('Delete lesson "'+l.title+'"?')){await api('DELETE','/api/admin/lessons/'+l.id);shell()}}},'Delete'))))));
+}
+function lessonForm(box,l){
+ const isNew=!l.id,msg=el('div',{class:'msg'});
+ const sel=el('select',{id:'lmodule'},mods.map(m=>el('option',{value:m.id},m.title+' ('+m.category+')')));sel.value=l.module_id;
+ const f={title:el('input',{id:'ltitle',placeholder:'Lesson title',value:l.title||''}),
+  lang:el('select',{id:'llang'},el('option',{value:'en'},'English'),el('option',{value:'ha'},'Hausa')),
+  body:el('textarea',{id:'lbody',rows:8,placeholder:'Lesson text (new lines are kept)'}),
+  practice:el('input',{id:'lpractice',placeholder:'Practice task (optional)',value:l.practice||''}),
+  video:el('input',{id:'lvideo',placeholder:'Video link: YouTube, Vimeo or .mp4 URL (optional)',value:l.video||''}),
+  free:el('input',{id:'lfree',type:'checkbox',checked:l.free,style:'width:auto'}),
+  pub:el('input',{id:'lpub',type:'checkbox',checked:l.published!==false,style:'width:auto'})};
+ f.lang.value=l.lang||'en';f.body.value=l.body||'';
+ const files=el('div',{id:'files'});
+ async function refreshFiles(){
+  if(!l.id)return files.replaceChildren(el('p',{class:'muted'},'Save the lesson first, then you can attach images, videos and downloads.'));
+  const d=await api('GET','/api/lessons/'+l.id);
+  const up=(kind,accept,label)=>{const inp=el('input',{type:'file',accept,class:'hidden','data-kind':kind,onchange:async()=>{const file=inp.files[0];if(!file)return;msg.className='msg';msg.textContent='Uploading '+file.name+'...';try{await api('POST','/api/admin/lessons/'+l.id+'/files?kind='+kind+'&name='+encodeURIComponent(file.name),undefined,file);msg.textContent='Uploaded.';refreshFiles()}catch(e){msg.className='msg bad';msg.textContent=e.message}inp.value=''}});return [inp,el('button',{class:'btn alt sm',onclick:()=>inp.click()},label)]};
+  files.replaceChildren(el('b',{},'Attachments'),
+   ...d.lesson.files.map(x=>el('div',{class:'row',style:'cursor:default','data-file':x.name},el('span',{class:'t'},({image:'🖼 ',video:'🎬 ',material:'📄 '})[x.kind]+x.name+' ('+Math.max(1,Math.round(x.size/1024))+' KB)'),el('button',{class:'btn red sm',onclick:async()=>{await api('DELETE','/api/admin/files/'+x.id);refreshFiles()}},'Remove'))),
+   el('div',{class:'acts'},up('image','image/png,image/jpeg,image/gif,image/webp','+ Image'),up('video','video/mp4,video/webm','+ Video file'),up('material','','+ Download (PDF, etc.)')),
+   el('p',{class:'muted'},'Free space is limited. Keep images small and use YouTube/Vimeo links for videos.'));
+ }
+ box.replaceChildren(el('div',{class:'card'},el('h3',{},isNew?'New lesson':'Edit lesson'),el('label',{},'Module'),sel,f.title,
+  el('label',{},'Language'),f.lang,f.body,f.practice,f.video,
+  el('label',{},f.free,' Free preview (visible without payment)'),el('br'),el('label',{},f.pub,' Published (students can see it)'),msg,
+  el('div',{class:'acts'},el('button',{class:'btn',id:'lsave',onclick:async()=>{
+   const b={module_id:sel.value,title:f.title.value,lang:f.lang.value,body:f.body.value,practice:f.practice.value,video:f.video.value,free:f.free.checked,published:f.pub.checked};
+   try{if(l.id){await api('PUT','/api/admin/lessons/'+l.id,b);msg.className='msg';msg.textContent='Saved. Students see it now.';}
+    else{const r=await api('POST','/api/admin/lessons',b);l.id=r.id;msg.className='msg';msg.textContent='Saved. Students see it now. You can add attachments below.';box.querySelector('h3').textContent='Edit lesson';refreshFiles()}
+   }catch(e){msg.className='msg bad';msg.textContent=e.message}}},'Save lesson'),
+   el('button',{class:'btn alt',id:'ldone',onclick:()=>shell()},'Close')),files));
+ refreshFiles();box.scrollIntoView({behavior:'smooth'});
+}
+
+/* ---------- students ---------- */
+async function studentsTab(body){
+ const d=await api('GET','/api/admin/students'),s=d.students,q=el('input',{id:'search',placeholder:'Search name or phone/email'}),list=el('div');
+ const paid=s.filter(x=>x.active).length;
+ const draw=()=>{list.replaceChildren(...s.filter(x=>(x.name+x.username).toLowerCase().includes(q.value.toLowerCase())).map(x=>el('div',{class:'card','data-student':x.username},
+  el('b',{},x.name),el('span',{class:'tag'+(x.active?'':' warn')},x.active?'Approved':'Waiting for payment'),el('div',{class:'muted'},x.username+' · joined '+x.created.slice(0,10)+' · '+x.done+' lessons done'),
+  el('div',{class:'acts'},el('button',{class:'btn sm','data-toggle':x.username,onclick:async()=>{await api('PUT','/api/admin/students/'+x.id,{active:!x.active});shell()}},x.active?'Revoke access':'Approve payment'),
+   el('button',{class:'btn red sm',onclick:async()=>{if(confirm('Delete '+x.name+' and their progress?')){await api('DELETE','/api/admin/students/'+x.id);shell()}}},'Delete')))))};
+ q.oninput=draw;
+ body.append(el('div',{class:'stats'},el('div',{class:'stat'},el('b',{id:'sc'},String(s.length)),'Students'),el('div',{class:'stat'},el('b',{},String(paid)),'Approved'),el('div',{class:'stat'},el('b',{},'₦'+(paid*500).toLocaleString()),'Revenue')),q,list);draw();
+}
+function accountTab(body){
+ const o=el('input',{id:'oldpw',type:'password',placeholder:'Current password'}),n=el('input',{id:'newpw',type:'password',placeholder:'New password (8+ characters)'}),m=el('div',{class:'msg'});
+ const cd=el('input',{id:'accode',placeholder:'e.g. AIM2026'}),cm=el('div',{class:'msg'});
+ api('GET','/api/admin/code').then(d=>{cd.value=d.code}).catch(()=>{});
+ body.append(el('div',{class:'card'},el('h3',{},'Shared access code'),el('p',{class:'muted'},'One code for everyone. A student who has paid enters it to unlock all lessons. Change it any time. Students already unlocked stay unlocked. Leave empty to turn codes off.'),cd,cm,
+  el('div',{class:'acts'},el('button',{class:'btn',id:'savecode',onclick:async()=>{try{await api('PUT','/api/admin/code',{code:cd.value});cm.className='msg';cm.textContent='Saved. Code is now: '+(cd.value.trim()||'(off)')}catch(e){cm.className='msg bad';cm.textContent=e.message}}},'Save code'),
+   el('button',{class:'btn alt',onclick:()=>{const c='ABCDEFGHJKLMNPQRSTUVWXYZ23456789';cd.value='AIM'+Array.from({length:5},()=>c[Math.floor(Math.random()*c.length)]).join('')}},'Generate random'))));
+ body.append(el('div',{class:'card'},el('h3',{},'Change password'),o,n,m,el('button',{class:'btn',onclick:async()=>{try{await api('POST','/api/password',{old:o.value,new:n.value});m.className='msg';m.textContent='Password changed.';o.value=n.value=''}catch(e){m.className='msg bad';m.textContent=e.message}}},'Change password')));
+}
+boot().catch(()=>app.replaceChildren(el('div',{class:'card'},'Could not load. Refresh the page.')));
+</script>
+</body>
+</html>
