@@ -15,6 +15,7 @@
 const $=s=>document.querySelector(s);
 const el=(t,a,...k)=>{const e=document.createElement(t);for(const[x,v]of Object.entries(a||{})){if(x==='class')e.className=v;else if(x.startsWith('on'))e[x]=v;else e.setAttribute(x,v)}k.flat().forEach(c=>e.append(c&&c.nodeType?c:document.createTextNode(c==null?'':c)));return e};
 async function api(m,u,b){const o={method:m,headers:{'X-CSRF':'1'},credentials:'same-origin'};if(b!==undefined){o.headers['Content-Type']='application/json';o.body=JSON.stringify(b)}const r=await fetch(u,o);let d={};try{d=await r.json()}catch(e){}if(!r.ok)throw Object.assign(new Error(d.error||'Something went wrong'),{status:r.status});return d}
+try{const q=new URLSearchParams(location.search).get('ref');if(q){localStorage.setItem('aimng_ref',q);history.replaceState(null,'','/')}}catch(e){}
 const St={user:null,cfg:null,mods:[],lang:'all'};
 const app=$('#app');
 const L={en:'EN',ha:'HA'};
@@ -24,7 +25,7 @@ async function boot(){
  $('#who').replaceChildren();
  if(!St.user)return authView();
  $('#who').append(el('span',{class:'muted'},St.user.name),el('button',{class:'btn alt sm',id:'out',onclick:async()=>{await api('POST','/api/logout',{});boot()}},'Log out'));
- const c=await api('GET','/api/courses');St.mods=c.modules;home();
+ const c=await api('GET','/api/courses');St.mods=c.modules;St.ref=await api('GET','/api/referrals').catch(()=>null);home();
 }
 
 function authView(mode='login'){
@@ -35,7 +36,7 @@ function authView(mode='login'){
  const pw=el('input',{id:'password',type:'password',placeholder:'Password',autocomplete:reg?'new-password':'current-password'});
  const go=el('button',{class:'btn',id:'submit',onclick:async()=>{
   go.disabled=true;msg.textContent='';
-  try{await api('POST',reg?'/api/register':'/api/login',reg?{name:name.value,username:un.value,password:pw.value}:{username:un.value,password:pw.value});boot()}
+  try{await api('POST',reg?'/api/register':'/api/login',reg?{name:name.value,username:un.value,password:pw.value,ref:(()=>{try{return localStorage.getItem('aimng_ref')||''}catch(e){return ''}})()}:{username:un.value,password:pw.value});boot()}
   catch(e){msg.textContent=e.message;go.disabled=false}
  }},reg?'Create account':'Log in');
  app.replaceChildren(
@@ -54,15 +55,25 @@ function ytEmbed(u){
 }
 
 function payCard(){
- const c=St.cfg,msg=el('div',{class:'msg'}),tok=el('input',{id:'token',placeholder:'Paste old access link or code'});
+ const c=St.cfg,msg=el('div',{class:'msg'}),tok=el('input',{id:'token',placeholder:'Enter your access code'});
  return el('div',{class:'card',id:'pay'},el('h3',{},'Unlock all lessons for ₦'+c.price),
   el('ol',{class:'muted',style:'padding-left:20px;margin:0'},el('li',{},'Pay ₦'+c.price+' by bank transfer to:'),el('li',{},'Send your proof on WhatsApp with your phone/email.'),el('li',{},'We approve you and your lessons open.')),
   el('div',{class:'bank'},'Bank: '+c.bank,el('br'),'Name: '+c.account_name,el('br'),'Account: '+c.account_no),
   el('a',{class:'btn alt',target:'_blank',rel:'noopener',href:'https://wa.me/'+c.whatsapp+'?text='+encodeURIComponent('Hello, I paid ₦'+c.price+' for AI Master NG. My login: '+St.user.username)},'Send proof on WhatsApp'),
-  el('p',{class:'muted',style:'margin-bottom:0'},'Already have an access link from us?'),tok,msg,
-  el('button',{class:'btn alt sm',onclick:async()=>{msg.className='msg bad';try{await api('POST','/api/redeem',{token:tok.value});boot()}catch(e){msg.textContent=e.message}}},'Use access link'));
+  el('p',{class:'muted',style:'margin-bottom:0'},'Already paid? Enter the access code we gave you:'),tok,msg,
+  el('button',{class:'btn alt sm',onclick:async()=>{msg.className='msg bad';try{await api('POST','/api/redeem',{token:tok.value});boot()}catch(e){msg.textContent=e.message}}},'Unlock lessons'));
 }
 
+function refCard(){
+ const r=St.ref,link=location.origin+'/?ref='+r.code,msg=el('div',{class:'msg'});
+ const text='Join me on AI Master NG and learn AI skills step by step: '+link;
+ return el('div',{class:'card',id:'refcard'},el('h3',{},'Invite friends, earn rewards'),
+  el('p',{class:'muted',style:'margin:0 0 8px'},r.invited+' joined with your link, '+r.approved+' approved'),
+  r.rewards.map(w=>el('div',{class:'row',style:'cursor:default'},el('span',{class:'t'},w.n+' approved friends: ₦'+w.amount),el('span',{class:'tag'+(w.reached?'':' warn')},w.paid?'Paid':w.reached?'Reached - admin will send':(w.n-r.approved)+' more'))),
+  el('div',{class:'bank',style:'word-break:break-all'},link),msg,
+  el('div',{class:'acts'},el('button',{class:'btn sm',id:'copyref',onclick:async()=>{try{await navigator.clipboard.writeText(link);msg.textContent='Link copied.'}catch(e){msg.textContent='Press and hold the link to copy.'}}},'Copy link'),
+   el('a',{class:'btn alt sm',target:'_blank',rel:'noopener',href:'https://wa.me/?text='+encodeURIComponent(text)},'Share on WhatsApp')));
+}
 function home(){
  const all=St.mods.flatMap(m=>m.lessons),shown=St.mods.map(m=>({...m,lessons:m.lessons.filter(l=>St.lang==='all'||l.lang===St.lang)})).filter(m=>m.lessons.length);
  const done=all.filter(l=>l.done).length,p=all.length?Math.round(done*100/all.length):0;
@@ -71,6 +82,7 @@ function home(){
   el('h2',{style:'margin-top:4px'},'Hello, '+St.user.name.split(' ')[0]+'!'),
   St.user.active?'':payCard(),
   el('div',{class:'card'},el('b',{},'Your progress'),el('div',{class:'bar'},el('i',{style:'width:'+p+'%'})),el('div',{class:'muted',id:'pct'},done+' of '+all.length+' lessons complete ('+p+'%)'+(all.length&&done===all.length?' - Congratulations!':''))),
+  St.ref?refCard():'',
   el('div',{class:'chips'},[['all','All'],['en','English'],['ha','Hausa']].map(([k,t])=>el('button',{class:'chip'+(St.lang===k?' on':''),onclick:()=>{St.lang=k;home()}},t))),
   ...(cats.length?cats.flatMap(c=>[el('h2',{},c),...shown.filter(m=>m.category===c).map((m,i)=>el('div',{class:'card'},el('h3',{},m.title),m.lessons.map((l,j)=>
    el('button',{class:'row'+(l.done?' ok':'')+(l.locked?' lock':''),'data-lesson':l.title,onclick:()=>l.locked?alert('Complete payment to unlock this lesson.'):open(l.id)},
