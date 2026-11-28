@@ -30,9 +30,9 @@ function login(){
  app.replaceChildren(el('div',{class:'card'},el('h3',{},'Administrator login'),un,pw,msg,el('button',{class:'btn',id:'submit',onclick:async()=>{try{await api('POST','/api/login',{username:un.value,password:pw.value});boot()}catch(e){msg.textContent=e.message}}},'Log in')));
 }
 function shell(){
- const tabs=el('div',{class:'tabs'},[['lessons','Lessons'],['students','Students'],['account','Account']].map(([k,t])=>el('button',{class:'chip'+(tab===k?' on':''),'data-tab':k,onclick:()=>{tab=k;shell()}},t)));
+ const tabs=el('div',{class:'tabs'},[['lessons','Lessons'],['students','Students'],['referrals','Referrals'],['account','Account']].map(([k,t])=>el('button',{class:'chip'+(tab===k?' on':''),'data-tab':k,onclick:()=>{tab=k;shell()}},t)));
  const body=el('div',{id:'tabbody'});app.replaceChildren(tabs,body);
- ({lessons:lessonsTab,students:studentsTab,account:accountTab})[tab](body);
+ ({lessons:lessonsTab,students:studentsTab,referrals:referralsTab,account:accountTab})[tab](body);
 }
 
 /* ---------- lessons ---------- */
@@ -100,9 +100,24 @@ async function studentsTab(body){
  q.oninput=draw;
  body.append(el('div',{class:'stats'},el('div',{class:'stat'},el('b',{id:'sc'},String(s.length)),'Students'),el('div',{class:'stat'},el('b',{},String(paid)),'Approved'),el('div',{class:'stat'},el('b',{},'₦'+(paid*500).toLocaleString()),'Revenue')),q,list);draw();
 }
+async function referralsTab(body){
+ const d=await api('GET','/api/admin/referrals'),r=d.referrers;
+ const due=r.flatMap(x=>x.rewards).filter(w=>w.reached&&!w.paid).reduce((t,w)=>t+w.amount,0);
+ body.append(el('div',{class:'stats'},el('div',{class:'stat'},el('b',{},String(r.length)),'Referrers'),el('div',{class:'stat'},el('b',{id:'due'},'₦'+due.toLocaleString()),'To pay'),el('div',{class:'stat'},el('b',{},String(r.reduce((t,x)=>t+x.approved,0))),'Approved invites')));
+ if(!r.length)body.append(el('p',{class:'muted'},'No referrals yet. Students find their invite link on their page.'));
+ r.forEach(x=>body.append(el('div',{class:'card','data-referrer':x.username},el('b',{},x.name),el('div',{class:'muted'},x.username+' · '+x.invited+' invited · '+x.approved+' approved'),
+  x.rewards.map(w=>el('div',{class:'row',style:'cursor:default;flex-wrap:wrap'},el('span',{class:'t'},w.n+' approved: ₦'+w.amount+(w.reached?'':' (not yet)')),
+   w.reached?el('button',{class:'btn sm'+(w.paid?' alt':''),'data-pay':x.username+':'+w.n,onclick:async()=>{await api('PUT','/api/admin/referrals/'+x.id+'/'+w.n,{paid:!w.paid});shell()}},w.paid?'Paid - undo':'Mark ₦'+w.amount+' paid'):'')),
+  el('p',{class:'muted',style:'margin:8px 0 0'},'Invited: '+x.invitees.map(i=>i.name+(i.active?' ✓':'')).join(', ')))));
+}
 function accountTab(body){
  const o=el('input',{id:'oldpw',type:'password',placeholder:'Current password'}),n=el('input',{id:'newpw',type:'password',placeholder:'New password (8+ characters)'}),m=el('div',{class:'msg'});
- body.append(el('div',{class:'card'},el('h3',{},'Change password'),o,n,m,el('button',{class:'btn',onclick:async()=>{try{await api('POST','/api/password',{old:o.value,new:n.value});m.className='msg';m.textContent='Password changed.';o.value=n.value=''}catch(e){m.className='msg bad';m.textContent=e.message}}},'Change password')));
+ const cd=el('input',{id:'accode',placeholder:'e.g. AIM2026'}),cm=el('div',{class:'msg'});
+ api('GET','/api/admin/code').then(d=>{cd.value=d.code}).catch(()=>{});
+ body.append(el('div',{class:'card'},el('h3',{},'Shared access code'),el('p',{class:'muted'},'One code for everyone. A student who has paid enters it to unlock all lessons. Change it any time. Students already unlocked stay unlocked. Leave empty to turn codes off.'),cd,cm,
+  el('div',{class:'acts'},el('button',{class:'btn',id:'savecode',onclick:async()=>{try{await api('PUT','/api/admin/code',{code:cd.value});cm.className='msg';cm.textContent='Saved. Code is now: '+(cd.value.trim()||'(off)')}catch(e){cm.className='msg bad';cm.textContent=e.message}}},'Save code'),
+   el('button',{class:'btn alt',onclick:()=>{const c='ABCDEFGHJKLMNPQRSTUVWXYZ23456789';cd.value='AIM'+Array.from({length:5},()=>c[Math.floor(Math.random()*c.length)]).join('')}},'Generate random'))));
+ body.append(el('div',{class:'card'},el('h3',{},'Change password'),o,n,m,el('button',{class:'btn',onclick:async()=>{try{await api('POST','/api/password',{old:o.value,new:n.value});m.className='msg';m.textContent='Password changed.';o.value=n.value='')}catch(e){m.className='msg bad';m.textContent=e.message}}},'Change password')));
 }
 boot().catch(()=>app.replaceChildren(el('div',{class:'card'},'Could not load. Refresh the page.')));
 </script>
