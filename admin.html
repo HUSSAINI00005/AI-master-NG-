@@ -117,7 +117,7 @@ function accountTab(body){
  body.append(el('div',{class:'card'},el('h3',{},'Shared access code'),el('p',{class:'muted'},'One code for everyone. A student who has paid enters it to unlock all lessons. Change it any time. Students already unlocked stay unlocked. Leave empty to turn codes off.'),cd,cm,
   el('div',{class:'acts'},el('button',{class:'btn',id:'savecode',onclick:async()=>{try{await api('PUT','/api/admin/code',{code:cd.value});cm.className='msg';cm.textContent='Saved. Code is now: '+(cd.value.trim()||'(off)')}catch(e){cm.className='msg bad';cm.textContent=e.message}}},'Save code'),
    el('button',{class:'btn alt',onclick:()=>{const c='ABCDEFGHJKLMNPQRSTUVWXYZ23456789';cd.value='AIM'+Array.from({length:5},()=>c[Math.floor(Math.random()*c.length)]).join('')}},'Generate random'))));
- body.append(el('div',{class:'card'},el('h3',{},'Change password'),o,n,m,el('button',{class:'btn',onclick:async()=>{try{await api('POST','/api/password',{old:o.value,new:n.value});m.className='msg';m.textContent='Password changed.';o.value=n.value='')}catch(e){m.className='msg bad';m.textContent=e.message}}},'Change password')));
+ body.append(el('div',{class:'card'},el('h3',{},'Change password'),o,n,m,el('button',{class:'btn',onclick:async()=>{try{await api('POST','/api/password',{old:o.value,new:n.value});m.className='msg';m.textContent='Password changed.';o.value=n.value=''}catch(e){m.className='msg bad';m.textContent=e.message}}},'Change password')));
 }
 boot().catch(()=>app.replaceChildren(el('div',{class:'card'},'Could not load. Refresh the page.')));
 </script>
