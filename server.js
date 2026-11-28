@@ -32,9 +32,19 @@ async function initDb() {
     `CREATE TABLE IF NOT EXISTS modules(id TEXT PRIMARY KEY,title TEXT NOT NULL,category TEXT NOT NULL DEFAULT 'General',pos INTEGER NOT NULL DEFAULT 0)`,
     `CREATE TABLE IF NOT EXISTS lessons(id TEXT PRIMARY KEY,module_id TEXT NOT NULL REFERENCES modules(id) ON DELETE CASCADE,title TEXT NOT NULL,lang TEXT NOT NULL DEFAULT 'en',body TEXT NOT NULL DEFAULT '',practice TEXT NOT NULL DEFAULT '',video TEXT NOT NULL DEFAULT '',free INTEGER NOT NULL DEFAULT 0,published INTEGER NOT NULL DEFAULT 1,pos INTEGER NOT NULL DEFAULT 0,created TEXT NOT NULL)`,
     `CREATE TABLE IF NOT EXISTS files(id TEXT PRIMARY KEY,lesson_id TEXT NOT NULL REFERENCES lessons(id) ON DELETE CASCADE,kind TEXT NOT NULL,name TEXT NOT NULL,mime TEXT NOT NULL,size INTEGER NOT NULL,data ${db.blob} NOT NULL)`,
+    `CREATE TABLE IF NOT EXISTS payouts(user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,milestone INTEGER NOT NULL,amount INTEGER NOT NULL,paid TEXT NOT NULL,PRIMARY KEY(user_id,milestone))`,
+    `CREATE TABLE IF NOT EXISTS settings(k TEXT PRIMARY KEY,v TEXT NOT NULL)`,
     `CREATE TABLE IF NOT EXISTS progress(user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,lesson_id TEXT NOT NULL REFERENCES lessons(id) ON DELETE CASCADE,done TEXT NOT NULL,PRIMARY KEY(user_id,lesson_id))`
   ];
   for (const s of ddl) await db.run(s);
+  for (const c of ['ref_code TEXT', 'referred_by TEXT']) { try { await db.run('ALTER TABLE users ADD COLUMN ' + c); } catch (e) { } }
+  await db.run('CREATE UNIQUE INDEX IF NOT EXISTS users_ref ON users(ref_code)');
+  for (const u of await db.q('SELECT id FROM users WHERE ref_code IS NULL')) await db.run('UPDATE users SET ref_code=? WHERE id=?', [await newRef(), u.id]);
+}
+const REWARDS = [{ n: 5, amount: 300 }, { n: 10, amount: 500 }]; // approved invites -> naira reward (paid by admin)
+async function newRef() {
+  const A = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+  for (;;) { const c = Array.from({ length: 6 }, () => A[crypto.randomInt(A.length)]).join(''); if (!(await db.q('SELECT 1 AS x FROM users WHERE ref_code=?', [c])).length) return c; }
 }
 async function seed() {
   if (Number((await db.q('SELECT COUNT(*) AS n FROM modules'))[0].n) > 0) return;
@@ -107,8 +117,9 @@ R('POST', '/api/register', async ({ req, res }) => {
   const b = await json(req), name = S(b.name, 80), un = S(b.username, 80).toLowerCase(), pw = String(b.password || '');
   if (!name || !un || pw.length < 6) throw err(400, 'Enter your name, phone or email, and a password of at least 6 characters.');
   if ((await db.q('SELECT 1 AS x FROM users WHERE username=?', [un])).length) throw err(409, 'That phone or email is already registered. Please log in.');
-  const id = uid();
-  await db.run('INSERT INTO users(id,name,username,pass,role,active,created) VALUES(?,?,?,?,?,?,?)', [id, name, un, hash(pw), 'student', 0, now()]);
+  const id = uid(), ref = S(b.ref, 12).toUpperCase(); let by = null;
+  if (ref) { const r = await db.q('SELECT id FROM users WHERE ref_code=?', [ref]); if (r[0]) by = r[0].id; }
+  await db.run('INSERT INTO users(id,name,username,pass,role,active,created,ref_code,referred_by) VALUES(?,?,?,?,?,?,?,?,?)', [id, name, un, hash(pw), 'student', 0, now(), await newRef(), by]);
   send(res, 200, { ok: true }, { 'Set-Cookie': cookie(req, token(id)) });
 });
 R('POST', '/api/login', async ({ req, res }) => {
@@ -124,13 +135,29 @@ R('POST', '/api/password', async ({ req, res, user }) => {
   if (String(b.new || '').length < 8) throw err(400, 'New password must be at least 8 characters.');
   await db.run('UPDATE users SET pass=? WHERE id=?', [hash(String(b.new)), user.id]); send(res, 200, { ok: true });
 }, 'user');
+const getCode = async () => ((await db.q("SELECT v FROM settings WHERE k='access_code'"))[0] || { v: '' }).v;
 R('POST', '/api/redeem', async ({ req, res, user }) => {
-  const b = await json(req), [p, s] = String(b.token || '').trim().split('t=').pop().split('.'); let ok = false;
-  try { ok = crypto.verify('sha256', Buffer.from(p), { key: crypto.createPublicKey({ key: PUB, format: 'jwk' }), dsaEncoding: 'ieee-p1363' }, Buffer.from(s, 'base64url')); } catch (e) { }
-  if (!ok) throw err(400, 'That access link or code is not valid.');
+  if (blocked(req)) throw err(429, 'Too many wrong attempts. Try again in 15 minutes.');
+  const b = await json(req), raw = String(b.token || '').trim(), code = await getCode();
+  let ok = !!code && eq(raw.toLowerCase(), code.toLowerCase());
+  if (!ok) { const [p, s] = raw.split('t=').pop().split('.'); try { ok = crypto.verify('sha256', Buffer.from(p), { key: crypto.createPublicKey({ key: PUB, format: 'jwk' }), dsaEncoding: 'ieee-p1363' }, Buffer.from(s, 'base64url')); } catch (e) { } }
+  if (!ok) { fail(req); throw err(400, 'That access code is not valid.'); }
   await db.run('UPDATE users SET active=1 WHERE id=?', [user.id]); send(res, 200, { ok: true });
 }, 'user');
+R('GET', '/api/admin/code', async ({ res }) => send(res, 200, { code: await getCode() }), 'admin');
+R('PUT', '/api/admin/code', async ({ req, res }) => {
+  const c = S((await json(req)).code, 40);
+  if (c && c.length < 4) throw err(400, 'Code must be at least 4 characters (or leave empty to turn it off).');
+  await db.run("INSERT INTO settings(k,v) VALUES('access_code',?) ON CONFLICT(k) DO UPDATE SET v=excluded.v", [c]); send(res, 200, { ok: true });
+}, 'admin');
 
+R('GET', '/api/referrals', async ({ res, user }) => {
+  const code = (await db.q('SELECT ref_code FROM users WHERE id=?', [user.id]))[0].ref_code;
+  const k = await db.q('SELECT active FROM users WHERE referred_by=?', [user.id]);
+  const paid = new Set((await db.q('SELECT milestone FROM payouts WHERE user_id=?', [user.id])).map(r => Number(r.milestone)));
+  const approved = k.filter(x => x.active).length;
+  send(res, 200, { code, invited: k.length, approved, rewards: REWARDS.map(r => ({ ...r, reached: approved >= r.n, paid: paid.has(r.n) })) });
+}, 'user');
 R('GET', '/api/courses', async ({ res, user }) => {
   const adm = user.role === 'admin';
   const mods = await db.q('SELECT id,title,category FROM modules ORDER BY pos,title');
@@ -196,41 +223,9 @@ R('POST', '/api/admin/lessons/:id/files', async ({ req, res, g, u }) => {
   const id = uid();
   await db.run('INSERT INTO files(id,lesson_id,kind,name,mime,size,data) VALUES(?,?,?,?,?,?,?)', [id, g.id, kind, name, kind === 'material' ? 'application/octet-stream' : mime, d.length, d]); send(res, 200, { id });
 }, 'admin');
-R('GET', '/api/admin/storage', async ({ res }) => send(res, 200, { used: Number((await db.q('SELECT COALESCE(SUM(size),0) AS n FROM files'))[0].n), max: MAX }), 'admin');
-R('DELETE', '/api/admin/files/:id', async ({ res, g }) => { await db.run('DELETE FROM files WHERE id=?', [g.id]); send(res, 200, { ok: true }); }, 'admin');
-R('GET', '/api/admin/students', async ({ res }) => {
-  const r = await db.q("SELECT u.id,u.name,u.username,u.active,u.created,(SELECT COUNT(*) FROM progress p WHERE p.user_id=u.id) AS done FROM users u WHERE u.role='student' ORDER BY u.created DESC");
-  send(res, 200, { students: r.map(x => ({ ...x, active: !!x.active, done: Number(x.done) })) });
-}, 'admin');
-R('PUT', '/api/admin/students/:id', async ({ req, res, g }) => { const b = await json(req); await db.run("UPDATE users SET active=? WHERE id=? AND role='student'", [b.active ? 1 : 0, g.id]); send(res, 200, { ok: true }); }, 'admin');
-R('DELETE', '/api/admin/students/:id', async ({ res, g }) => { await db.run("DELETE FROM users WHERE id=? AND role='student'", [g.id]); send(res, 200, { ok: true }); }, 'admin');
-
-/* ---------- server ---------- */
-const PAGES = { '/': 'index.html', '/index.html': 'index.html', '/admin': 'admin.html', '/admin.html': 'admin.html', '/style.css': 'style.css' };
-const server = http.createServer(async (req, res) => {
-  try {
-    const u = new URL(req.url, 'http://x'), p = u.pathname;
-    res.setHeader('X-Content-Type-Options', 'nosniff'); res.setHeader('X-Frame-Options', 'SAMEORIGIN'); res.setHeader('Referrer-Policy', 'same-origin');
-    if (req.method === 'GET' && PAGES[p]) {
-      const f = PAGES[p];
-      res.writeHead(200, { 'Content-Type': f.endsWith('css') ? 'text/css; charset=utf-8' : 'text/html; charset=utf-8', 'Cache-Control': 'no-cache' });
-      return res.end(fs.readFileSync(path.join(__dirname, f)));
-    }
-    if (!p.startsWith('/api/')) throw err(404, 'Not found');
-    if (req.method !== 'GET' && req.headers['x-csrf'] !== '1') throw err(403, 'Forbidden');
-    const r = routes.find(r => r.m === req.method && r.re.test(p));
-    if (!r) throw err(404, 'Not found');
-    const user = await me(req);
-    if (r.role && !user) throw err(401, 'Please log in.');
-    if (r.role === 'admin' && user.role !== 'admin') throw err(403, 'Administrators only.');
-    await r.f({ req, res, u, g: p.match(r.re).groups || {}, user });
-  } catch (e) {
-    if (!e.code || typeof e.code !== 'number') console.error(e);
-    if (!res.headersSent) send(res, typeof e.code === 'number' ? e.code : 500, { error: typeof e.code === 'number' ? e.message : 'Server error. Please try again.' });
-  }
-}).on('clientError', (e, s) => s.destroy());
-
-(async () => {
-  await initDb(); await seed(); await ensureAdmin();
-  server.listen(PORT, () => console.log('AI Master NG running on port ' + PORT));
-})().catch(e => { console.error('Startup failed:', e); process.exit(1); });
+R('GET', '/api/admin/referrals', async ({ res }) => {
+  const us = await db.q("SELECT id,name,username,active,referred_by FROM users WHERE role='student'");
+  const paid = new Set((await db.q('SELECT user_id,milestone FROM payouts')).map(p => p.user_id + ':' + Number(p.milestone)));
+  const by = {}; us.forEach(u => { if (u.referred_by) (by[u.referred_by] = by[u.referred_by] || []).push(u); });
+  const out = us.filter(u => by[u.id]).map(u => { const k = by[u.id], a = k.filter(x => x.active).length; return { id: u.id, name: u.name, username: u.username, invited: k.length, approved: a, invitees: k.map(x => ({ name: x.name, username: x.username, active: !!x.active })), rewards: REWARDS.map(r => ({ n: r.n, amount: r.amount, reached: a >= r.n, paid: paid.has(u.id + ':' + r.n) })) }; });
+  out.sort((a, b) => b.approved - a.approved); send(res, 200, { referrers: o
